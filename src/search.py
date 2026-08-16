@@ -14,6 +14,8 @@ class SearchResult:
     context_after: list[str]
     language: str = "unknown"
     symbol: str | None = None
+    symbol_type: str | None = None
+    symbol_parent: str | None = None
 
 
 def search_file(
@@ -50,10 +52,14 @@ def search_file(
         ]
 
         matched_symbol = None
+        matched_symbol_type = None
+        matched_symbol_parent = None
 
         for symbol in symbols:
             if symbol.line_number <= line_number:
                 matched_symbol = symbol.name
+                matched_symbol_type = symbol.symbol_type
+                matched_symbol_parent = symbol.parent
             else:
                 break
 
@@ -66,6 +72,8 @@ def search_file(
                 context_after=context_after,
                 language=language,
                 symbol=matched_symbol,
+                symbol_type=matched_symbol_type,
+                symbol_parent=matched_symbol_parent,
             )
         )
 

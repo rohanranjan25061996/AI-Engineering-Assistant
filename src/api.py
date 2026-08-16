@@ -19,6 +19,8 @@ class SearchResultResponse(BaseModel):
     context_after: list[str]
     language: str
     symbol: str | None
+    symbol_type: str | None
+    symbol_parent: str | None
 
 
 class SearchResponse(BaseModel):
@@ -98,6 +100,8 @@ def search(
             context_after=result.context_after,
             language=result.language,
             symbol=result.symbol,
+            symbol_type=result.symbol_type,
+            symbol_parent=result.symbol_parent,
         )
         for result in results
     ]

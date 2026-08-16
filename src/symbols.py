@@ -8,47 +8,98 @@ class Symbol:
     name: str
     symbol_type: str
     line_number: int
+    parent: str | None = None
+
+
+class SymbolVisitor(ast.NodeVisitor):
+
+    def __init__(self):
+        self.symbols: list[Symbol] = []
+        self.class_stack: list[str] = []
+
+    def visit_ClassDef(self, node: ast.ClassDef):
+        self.symbols.append(
+            Symbol(
+                name=node.name,
+                symbol_type="class",
+                line_number=node.lineno,
+                parent=(
+                    self.class_stack[-1]
+                    if self.class_stack
+                    else None
+                ),
+            )
+        )
+
+        self.class_stack.append(node.name)
+
+        self.generic_visit(node)
+
+        self.class_stack.pop()
+
+    def visit_FunctionDef(self, node: ast.FunctionDef):
+        if self.class_stack:
+            symbol_type = "method"
+            parent = self.class_stack[-1]
+        else:
+            symbol_type = "function"
+            parent = None
+
+        self.symbols.append(
+            Symbol(
+                name=node.name,
+                symbol_type=symbol_type,
+                line_number=node.lineno,
+                parent=parent,
+            )
+        )
+
+        self.generic_visit(node)
+
+    def visit_AsyncFunctionDef(
+        self,
+        node: ast.AsyncFunctionDef,
+    ):
+        if self.class_stack:
+            symbol_type = "async_method"
+            parent = self.class_stack[-1]
+        else:
+            symbol_type = "async_function"
+            parent = None
+
+        self.symbols.append(
+            Symbol(
+                name=node.name,
+                symbol_type=symbol_type,
+                line_number=node.lineno,
+                parent=parent,
+            )
+        )
+
+        self.generic_visit(node)
 
 
 def extract_symbols(file_path: Path) -> list[Symbol]:
+
     try:
-        source = file_path.read_text(encoding="utf-8")
+        source = file_path.read_text(
+            encoding="utf-8"
+        )
+
     except (UnicodeDecodeError, OSError):
         return []
 
     try:
         tree = ast.parse(source)
+
     except SyntaxError:
         return []
 
-    symbols = []
+    visitor = SymbolVisitor()
+    visitor.visit(tree)
 
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef):
-            symbols.append(
-                Symbol(
-                    name=node.name,
-                    symbol_type="function",
-                    line_number=node.lineno,
-                )
-            )
+    visitor.symbols.sort(
+        key=lambda symbol: symbol.line_number
+    )
 
-        elif isinstance(node, ast.AsyncFunctionDef):
-            symbols.append(
-                Symbol(
-                    name=node.name,
-                    symbol_type="async_function",
-                    line_number=node.lineno,
-                )
-            )
-
-        elif isinstance(node, ast.ClassDef):
-            symbols.append(
-                Symbol(
-                    name=node.name,
-                    symbol_type="class",
-                    line_number=node.lineno,
-                )
-            )
-
-    return symbols
+    return visitor.symbols

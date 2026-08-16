@@ -24,6 +24,8 @@ class FakeSearchService:
                 context_after=["    return 'hello'"],
                 language="python",
                 symbol="hello",
+                symbol_type="function",
+                symbol_parent=None,
             )
         ]
 
@@ -92,6 +94,8 @@ class TestSearchEndpoint(unittest.TestCase):
                     "context_after": ["    return 'hello'"],
                     "language": "python",
                     "symbol": "hello",
+                    "symbol_type": "function",
+                    "symbol_parent": None,
                 }
             ],
         )
