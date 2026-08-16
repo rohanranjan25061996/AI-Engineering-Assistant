@@ -8,6 +8,7 @@ class Symbol:
     name: str
     symbol_type: str
     line_number: int
+    end_line_number: int
     parent: str | None = None
 
 
@@ -23,6 +24,7 @@ class SymbolVisitor(ast.NodeVisitor):
                 name=node.name,
                 symbol_type="class",
                 line_number=node.lineno,
+                end_line_number=node.end_lineno,
                 parent=(
                     self.class_stack[-1]
                     if self.class_stack
@@ -50,6 +52,7 @@ class SymbolVisitor(ast.NodeVisitor):
                 name=node.name,
                 symbol_type=symbol_type,
                 line_number=node.lineno,
+                end_line_number=node.end_lineno,
                 parent=parent,
             )
         )
@@ -72,11 +75,19 @@ class SymbolVisitor(ast.NodeVisitor):
                 name=node.name,
                 symbol_type=symbol_type,
                 line_number=node.lineno,
+                end_line_number=node.end_lineno,
                 parent=parent,
             )
         )
 
         self.generic_visit(node)
+
+    def get_symbols(self) -> list[Symbol]:
+        self.symbols.sort(
+            key=lambda symbol: symbol.line_number
+        )
+
+        return self.symbols
 
 
 def extract_symbols(file_path: Path) -> list[Symbol]:
@@ -98,8 +109,4 @@ def extract_symbols(file_path: Path) -> list[Symbol]:
     visitor = SymbolVisitor()
     visitor.visit(tree)
 
-    visitor.symbols.sort(
-        key=lambda symbol: symbol.line_number
-    )
-
-    return visitor.symbols
+    return visitor.get_symbols()
