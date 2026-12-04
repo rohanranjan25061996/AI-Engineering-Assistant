@@ -15,7 +15,9 @@ def parse_arguments():
 
     parser.add_argument(
         "directory",
-        help="Directory to search",
+        nargs="?",
+        default=".",
+        help="Directory to search (default: current directory)",
     )
 
     parser.add_argument(

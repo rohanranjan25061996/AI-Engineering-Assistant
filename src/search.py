@@ -1,8 +1,10 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from src.chunker import CodeChunk, create_code_chunk
 from src.language import detect_language
-from src.symbols import extract_symbols
+from src.scanner import scan_directory
+from src.symbols import Symbol, extract_symbols
 
 
 @dataclass
@@ -16,6 +18,35 @@ class SearchResult:
     symbol: str | None = None
     symbol_type: str | None = None
     symbol_parent: str | None = None
+    code_chunk: CodeChunk | None = None
+
+
+def find_enclosing_symbol(
+    symbols: list[Symbol],
+    line_number: int,
+) -> Symbol | None:
+    """
+    Find the smallest symbol that contains the given line.
+    """
+
+    matching_symbols = [
+        symbol
+        for symbol in symbols
+        if (
+            symbol.line_number <= line_number
+            and line_number <= symbol.end_line_number
+        )
+    ]
+
+    if not matching_symbols:
+        return None
+
+    return min(
+        matching_symbols,
+        key=lambda symbol: (
+            symbol.end_line_number - symbol.line_number
+        ),
+    )
 
 
 def search_file(
@@ -23,21 +54,35 @@ def search_file(
     query: str,
     context: int = 0,
 ) -> list[SearchResult]:
+
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("Search query cannot be empty.")
+
+    if context < 0:
+        raise ValueError("context cannot be negative.")
+
     try:
         lines = file_path.read_text(
             encoding="utf-8"
         ).splitlines()
+
     except (UnicodeDecodeError, OSError):
         return []
 
     query_lower = query.lower()
 
-    language = detect_language(file_path)
-    symbols = extract_symbols(file_path)
+    language = detect_language(
+        file_path
+    )
+
+    symbols = extract_symbols(
+        file_path
+    )
 
     results = []
 
     for index, line in enumerate(lines):
+
         if query_lower not in line.lower():
             continue
 
@@ -51,17 +96,19 @@ def search_file(
             index + 1:index + 1 + context
         ]
 
-        matched_symbol = None
-        matched_symbol_type = None
-        matched_symbol_parent = None
+        matched_symbol = find_enclosing_symbol(
+            symbols,
+            line_number,
+        )
 
-        for symbol in symbols:
-            if symbol.line_number <= line_number:
-                matched_symbol = symbol.name
-                matched_symbol_type = symbol.symbol_type
-                matched_symbol_parent = symbol.parent
-            else:
-                break
+        code_chunk = None
+
+        if matched_symbol is not None:
+
+            code_chunk = create_code_chunk(
+                file_path,
+                matched_symbol,
+            )
 
         results.append(
             SearchResult(
@@ -71,9 +118,22 @@ def search_file(
                 context_before=context_before,
                 context_after=context_after,
                 language=language,
-                symbol=matched_symbol,
-                symbol_type=matched_symbol_type,
-                symbol_parent=matched_symbol_parent,
+                symbol=(
+                    matched_symbol.name
+                    if matched_symbol
+                    else None
+                ),
+                symbol_type=(
+                    matched_symbol.symbol_type
+                    if matched_symbol
+                    else None
+                ),
+                symbol_parent=(
+                    matched_symbol.parent
+                    if matched_symbol
+                    else None
+                ),
+                code_chunk=code_chunk,
             )
         )
 
@@ -86,6 +146,15 @@ def search_directory(
     max_results: int = 50,
     context: int = 0,
 ) -> list[SearchResult]:
+
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("Search query cannot be empty.")
+
+    if max_results <= 0:
+        raise ValueError("max_results must be greater than 0.")
+
+    if context < 0:
+        raise ValueError("context cannot be negative.")
 
     directory_path = Path(directory)
 
@@ -101,35 +170,14 @@ def search_directory(
 
     results = []
 
-    supported_extensions = {
-        ".py",
-        ".js",
-        ".jsx",
-        ".ts",
-        ".tsx",
-        ".java",
-        ".go",
-        ".rs",
-        ".cpp",
-        ".c",
-        ".cs",
-        ".rb",
-        ".php",
-        ".swift",
-        ".kt",
-        ".md",
-        ".json",
-        ".yaml",
-        ".yml",
-    }
+    # Use the same scanner used by the indexing system.
+    # This keeps file filtering consistent across
+    # indexing and searching.
+    files = scan_directory(
+        directory_path
+    )
 
-    for file_path in directory_path.rglob("*"):
-
-        if not file_path.is_file():
-            continue
-
-        if file_path.suffix.lower() not in supported_extensions:
-            continue
+    for file_path in files:
 
         file_results = search_file(
             file_path,
@@ -137,9 +185,14 @@ def search_directory(
             context=context,
         )
 
-        results.extend(file_results)
+        results.extend(
+            file_results
+        )
 
         if len(results) >= max_results:
-            return results[:max_results]
+
+            return results[
+                :max_results
+            ]
 
     return results

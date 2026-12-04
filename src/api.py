@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
@@ -29,6 +31,7 @@ class SearchResponse(BaseModel):
     results: list[SearchResultResponse]
 
 
+@lru_cache(maxsize=1)
 def get_search_service() -> SearchService:
     return SearchService()
 
@@ -82,8 +85,8 @@ def search(
         )
 
     except (
-        FileNotFoundError,
-        NotADirectoryError,
+        ValueError,
+        OSError,
     ) as error:
 
         raise HTTPException(

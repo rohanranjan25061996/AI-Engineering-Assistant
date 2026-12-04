@@ -1,6 +1,13 @@
-.venv/
+# Python cache
 __pycache__/
-.pytest_cache/
+*.py[cod]
+
+# Virtual environment
+.venv/
+venv/
+
+# Environment variables
 .env
-.DS_Store
-.vscode/
+
+# Code search index
+.code-index.json

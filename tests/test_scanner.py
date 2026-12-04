@@ -58,6 +58,25 @@ class TestScanDirectory(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             scan_directory("/this/directory/does/not/exist")
 
+    def test_ignores_hidden_files(self):
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+
+            (root / ".hidden.py").write_text(
+                "def hidden():\n"
+            )
+
+            (root / "visible.py").write_text(
+                "def visible():\n"
+            )
+
+            files = scan_directory(root)
+
+            self.assertEqual(
+                files,
+                [root / "visible.py"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
