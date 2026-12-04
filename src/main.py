@@ -34,6 +34,13 @@ def parse_arguments():
         help="Number of context lines before and after each match.",
     )
 
+    parser.add_argument(
+        "--mode",
+        choices=("lexical", "hybrid"),
+        default="hybrid",
+        help="Ranking mode: exact lexical or hybrid semantic ranking.",
+    )
+
     return parser.parse_args()
 
 
@@ -51,6 +58,10 @@ def validate_arguments(args):
             "context cannot be negative."
         )
 
+    mode = getattr(args, "mode", "hybrid")
+    if mode not in {"lexical", "hybrid"}:
+        raise ValueError("mode must be lexical or hybrid.")
+
 
 def main():
     args = parse_arguments()
@@ -63,6 +74,7 @@ def main():
             query=args.query,
             max_results=args.max_results,
             context=args.context,
+            search_mode=getattr(args, "mode", "hybrid"),
         )
 
     except (

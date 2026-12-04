@@ -23,6 +23,7 @@ class SearchResultResponse(BaseModel):
     symbol: str | None
     symbol_type: str | None
     symbol_parent: str | None
+    score: float = 0.0
 
 
 class SearchResponse(BaseModel):
@@ -66,6 +67,11 @@ def search(
         ge=0,
         description="Context lines before and after a match",
     ),
+    search_mode: str = Query(
+        default="hybrid",
+        pattern="^(lexical|hybrid)$",
+        description="Search ranking mode",
+    ),
     search_service: SearchService = Depends(
         get_search_service
     ),
@@ -82,6 +88,7 @@ def search(
             query=query,
             max_results=max_results,
             context=context,
+            search_mode=search_mode,
         )
 
     except (
@@ -105,6 +112,7 @@ def search(
             symbol=result.symbol,
             symbol_type=result.symbol_type,
             symbol_parent=result.symbol_parent,
+            score=getattr(result, "score", 0.0),
         )
         for result in results
     ]

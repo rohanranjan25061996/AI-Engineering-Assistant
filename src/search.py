@@ -19,6 +19,7 @@ class SearchResult:
     symbol_type: str | None = None
     symbol_parent: str | None = None
     code_chunk: CodeChunk | None = None
+    score: float = 0.0
 
 
 def find_enclosing_symbol(
@@ -53,6 +54,7 @@ def search_file(
     file_path: Path,
     query: str,
     context: int = 0,
+    search_mode: str = "lexical",
 ) -> list[SearchResult]:
 
     if not isinstance(query, str) or not query.strip():
@@ -60,6 +62,9 @@ def search_file(
 
     if context < 0:
         raise ValueError("context cannot be negative.")
+
+    if search_mode not in {"lexical", "hybrid"}:
+        raise ValueError("search_mode must be 'lexical' or 'hybrid'.")
 
     try:
         lines = file_path.read_text(
@@ -83,7 +88,14 @@ def search_file(
 
     for index, line in enumerate(lines):
 
-        if query_lower not in line.lower():
+        matches = query_lower in line.lower()
+
+        if search_mode == "hybrid" and not matches:
+            from src.ranking import is_semantic_match
+
+            matches = is_semantic_match(line, query)
+
+        if not matches:
             continue
 
         line_number = index + 1
@@ -145,6 +157,7 @@ def search_directory(
     query: str,
     max_results: int = 50,
     context: int = 0,
+    search_mode: str = "lexical",
 ) -> list[SearchResult]:
 
     if not isinstance(query, str) or not query.strip():
@@ -155,6 +168,9 @@ def search_directory(
 
     if context < 0:
         raise ValueError("context cannot be negative.")
+
+    if search_mode not in {"lexical", "hybrid"}:
+        raise ValueError("search_mode must be 'lexical' or 'hybrid'.")
 
     directory_path = Path(directory)
 
@@ -183,6 +199,7 @@ def search_directory(
             file_path,
             query,
             context=context,
+            search_mode=search_mode,
         )
 
         results.extend(
@@ -190,9 +207,11 @@ def search_directory(
         )
 
         if len(results) >= max_results:
+            break
 
-            return results[
-                :max_results
-            ]
+    if search_mode == "hybrid":
+        from src.ranking import rank_results
 
-    return results
+        results = rank_results(results, query)
+
+    return results[:max_results]

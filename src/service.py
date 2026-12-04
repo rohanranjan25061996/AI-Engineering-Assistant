@@ -42,6 +42,7 @@ class SearchService:
         query: str,
         max_results: int = 50,
         context: int = 0,
+        search_mode: str = "hybrid",
     ) -> list[SearchResult]:
 
         if not isinstance(query, str) or not query.strip():
@@ -52,6 +53,9 @@ class SearchService:
 
         if context < 0:
             raise ValueError("context cannot be negative.")
+
+        if search_mode not in {"lexical", "hybrid"}:
+            raise ValueError("search_mode must be 'lexical' or 'hybrid'.")
 
         index = self.get_index(
             directory
@@ -65,16 +69,19 @@ class SearchService:
                 file_index.file_path,
                 query,
                 context=context,
+                search_mode=search_mode,
             )
 
             results.extend(
                 file_results
             )
 
-            if len(results) >= max_results:
+            if len(results) >= max_results * 10:
+                break
 
-                return results[
-                    :max_results
-                ]
+        if search_mode == "hybrid":
+            from src.ranking import rank_results
 
-        return results
+            results = rank_results(results, query)
+
+        return results[:max_results]

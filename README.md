@@ -7,7 +7,8 @@ A production-oriented Python code search assistant with a command-line interface
 - Recursive source-file discovery with `.git`, virtual environments, dependencies, build output, caches, hidden files, and symlinks excluded
 - Multi-language file recognition for Python, JavaScript/TypeScript, Java, Go, Rust, C/C++, C#, Ruby, PHP, Swift, Kotlin, Scala, and shell files
 - Case-insensitive full-text search
-- Configurable result limits and context lines
+- Local hybrid semantic ranking using identifier normalization, synonym expansion, similarity scoring, and symbol-name boosts
+- Configurable lexical or hybrid search mode, result limits, and context lines
 - Python class, function, async function, method, async method, and nested symbol extraction
 - Enclosing-symbol metadata and code chunks in search results
 - Persistent JSON index with automatic file add, update, and deletion detection
@@ -60,6 +61,7 @@ CLI options:
 - `directory`: directory to scan (optional; defaults to `.`)
 - `--max-results`: maximum matches to return (default: `50`)
 - `--context`: lines of context before and after each match (default: `0`)
+- `--mode`: `lexical` for exact matching or `hybrid` for local semantic ranking (default: `hybrid`)
 
 ## HTTP API
 
@@ -90,7 +92,8 @@ curl --get http://127.0.0.1:8000/search \
   --data-urlencode 'query=authenticate' \
   --data-urlencode 'directory=./src' \
   --data-urlencode 'max_results=20' \
-  --data-urlencode 'context=2'
+  --data-urlencode 'context=2' \
+  --data-urlencode 'search_mode=hybrid'
 ```
 
 Example response:
@@ -109,7 +112,8 @@ Example response:
       "language": "python",
       "symbol": "authenticate",
       "symbol_type": "method",
-      "symbol_parent": "AuthService"
+      "symbol_parent": "AuthService",
+      "score": 2.85
     }
   ]
 }
@@ -133,6 +137,7 @@ The index is an implementation detail and is excluded by `.gitignore`. Delete it
 │   ├── indexer.py      # Persistent index and incremental updates
 │   ├── language.py     # File-extension language detection
 │   ├── main.py         # Command-line entry point
+│   ├── ranking.py      # Local hybrid semantic ranking
 │   ├── scanner.py      # Recursive file discovery and filtering
 │   ├── search.py       # Text search and symbol association
 │   ├── service.py      # Shared search/index service

@@ -14,6 +14,7 @@ class FakeSearchService:
         query: str,
         max_results: int = 50,
         context: int = 0,
+        search_mode: str = "hybrid",
     ):
         return [
             SimpleNamespace(
@@ -96,6 +97,7 @@ class TestSearchEndpoint(unittest.TestCase):
                     "symbol": "hello",
                     "symbol_type": "function",
                     "symbol_parent": None,
+                    "score": 0.0,
                 }
             ],
         )
